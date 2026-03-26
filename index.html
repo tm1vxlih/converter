@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Currency Converter</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon.png">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: Arial;
+    background:#0f172a;
+    color:white;
+    display:flex;
+    justify-content:center;
+}
+
+.app {
+    background:#1e293b;
+    padding:20px;
+    border-radius:15px;
+    width:350px;
+    margin-top:20px;
+}
+
+input, select, button {
+    width:100%;
+    margin:8px 0;
+    padding:10px;
+    border-radius:8px;
+    border:none;
+}
+
+button {
+    background:#22c55e;
+    color:white;
+}
+
+.lang {
+    text-align:right;
+    cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+<div class="lang" onclick="toggleLang()">🌐 EN/RU</div>
+
+<h2 id="title">Конвертер валют</h2>
+
+<input type="number" id="amount" placeholder="Введите сумму">
+
+<select id="from"></select>
+<select id="to"></select>
+
+<button onclick="convert()" id="btn">Конвертировать</button>
+
+<div id="result"></div>
+
+<canvas id="chart"></canvas>
+
+<div id="history"></div>
+</div>
+
+<script>
+let lang = 'ru';
+let chart;
+
+async function loadCurrencies() {
+    const res = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
+    const data = await res.json();
+
+    const from = document.getElementById('from');
+    const to = document.getElementById('to');
+
+    Object.keys(data.rates).forEach(c => {
+        from.innerHTML += `<option>${c}</option>`;
+        to.innerHTML += `<option>${c}</option>`;
+    });
+
+    from.value = 'USD';
+    to.value = 'EUR';
+}
+
+async function convert() {
+    const amount = document.getElementById('amount').value;
+    const from = document.getElementById('from').value;
+    const to = document.getElementById('to').value;
+
+    const res = await fetch(`https://api.exchangerate-api.com/v4/latest/${from}`);
+    const data = await res.json();
+
+    const result = (amount * data.rates[to]).toFixed(2);
+
+    document.getElementById('result').innerText =
+        `${amount} ${from} = ${result} ${to}`;
+
+    saveHistory(`${amount} ${from} → ${result} ${to}`);
+    drawChart(data.rates);
+}
+
+function saveHistory(entry) {
+    let history = JSON.parse(localStorage.getItem('history')) || [];
+    history.unshift(entry);
+    localStorage.setItem('history', JSON.stringify(history.slice(0,5)));
+    renderHistory();
+}
+
+function renderHistory() {
+    let history = JSON.parse(localStorage.getItem('history')) || [];
+    document.getElementById('history').innerHTML =
+        "<b>История:</b><br>" + history.join("<br>");
+}
+
+function drawChart(rates) {
+    const labels = Object.keys(rates).slice(0,10);
+    const values = labels.map(k => rates[k]);
+
+    if(chart) chart.destroy();
+
+    chart = new Chart(document.getElementById('chart'), {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{ data: values }]
+        }
+    });
+}
+
+function toggleLang() {
+    if(lang === 'ru') {
+        lang = 'en';
+        document.getElementById('title').innerText = 'Currency Converter';
+        document.getElementById('btn').innerText = 'Convert';
+    } else {
+        lang = 'ru';
+        document.getElementById('title').innerText = 'Конвертер валют';
+        document.getElementById('btn').innerText = 'Конвертировать';
+    }
+}
+
+loadCurrencies();
+renderHistory();
+</script>
+
+</body>
+</html>
